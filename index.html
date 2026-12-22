@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Wayline GPS</title>
+<meta name="description" content="Turn-by-turn GPS navigation you can fully restyle.">
+<meta name="theme-color" content="#EDF0F1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wayline">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Overpass:wght@700;800&family=Jost:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&family=VT323&family=Bitter:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="stage">
+<main id="app" class="s-idle">
+  <div id="map" aria-label="Map"></div>
+
+  <div id="col-top">
+    <section id="search" class="panel" aria-label="Search">
+      <form id="search-form" role="search" autocomplete="off">
+        <button type="button" id="search-back" class="icon-btn" aria-label="Close search"></button>
+        <span id="search-icon"></span>
+        <input id="search-input" type="search" placeholder="Where to?" aria-label="Search for a place or address" enterkeyhint="search" autocorrect="off" spellcheck="false">
+        <button type="button" id="search-mic" class="icon-btn" aria-label="Search by voice" hidden></button>
+        <button type="button" id="search-clear" class="icon-btn" aria-label="Clear search" hidden></button>
+      </form>
+      <div id="search-body">
+        <div id="chips"></div>
+        <div id="results" role="listbox" aria-label="Places"></div>
+      </div>
+    </section>
+
+    <section id="banner" aria-live="off">
+      <button id="banner-main" aria-expanded="false" aria-controls="steps">
+        <span id="b-icon"></span>
+        <span class="b-text">
+          <span id="b-dist" class="hud"><b></b><i></i></span>
+          <span id="b-verb"></span>
+          <span id="b-road" class="hud"></span>
+        </span>
+      </button>
+      <div id="b-lanes" hidden></div>
+      <div id="b-then" hidden></div>
+      <div id="b-traffic" hidden><b></b><span></span></div>
+    </section>
+    <section id="steps" class="panel" hidden aria-label="All steps"></section>
+    <section id="stops" class="panel" hidden aria-label="Stops along the way"></section>
+  </div>
+
+  <nav id="rail" aria-label="Map controls">
+    <button id="r-carexit" class="rail-btn" aria-label="Exit car mode" hidden></button>
+    <button id="r-studio" class="rail-btn" aria-label="Customize"></button>
+    <button id="r-mute" class="rail-btn" aria-label="Mute guidance" aria-pressed="false"></button>
+    <button id="r-view" class="rail-btn txt" aria-label="Switch between 3D and 2D"></button>
+    <button id="r-overview" class="rail-btn" aria-label="Show whole route"></button>
+    <button id="r-north" class="rail-btn" aria-label="Turn map north" hidden></button>
+    <div class="zoom">
+      <button id="r-in" class="rail-btn" aria-label="Zoom in"></button>
+      <button id="r-out" class="rail-btn" aria-label="Zoom out"></button>
+    </div>
+    <button id="r-locate" class="rail-btn" aria-label="Go to my location"></button>
+  </nav>
+
+  <div id="telemetry">
+    <div id="speedo" class="panel"><b id="v-speed" class="hud">0</b><span id="v-unit"></span></div>
+    <div id="limit" hidden><span class="l-cap"></span><b class="hud"></b><span class="l-est">EST</span></div>
+  </div>
+  <button id="recenter" hidden></button>
+  <div id="road" class="hud" hidden></div>
+
+  <div id="col-bottom">
+    <section id="sim" class="panel" aria-label="Drive simulator">
+      <button id="sim-play" class="icon-btn solid" aria-label="Pause simulation"></button>
+      <div id="sim-speed" class="seg" role="group" aria-label="Simulation speed">
+        <button data-x="1">1×</button><button data-x="2">2×</button><button data-x="5">5×</button>
+      </div>
+      <button id="sim-fast" class="flat-btn" aria-pressed="false">Speeding</button>
+      <button id="sim-miss" class="flat-btn">Miss turn</button>
+      <button id="sim-jam" class="flat-btn" aria-pressed="false">Traffic</button>
+    </section>
+    <section id="sheet" class="panel" aria-live="polite"></section>
+    <section id="trip" class="panel" aria-label="Trip">
+      <div class="t-bar"><i></i></div>
+      <div class="t-cell"><b id="t-eta" class="hud"></b><span>arrival</span></div>
+      <div class="t-cell"><b id="t-time" class="hud"></b><span id="t-time-u"></span></div>
+      <div class="t-cell"><b id="t-dist" class="hud"></b><span id="t-dist-u"></span></div>
+      <button id="t-end">End</button>
+    </section>
+  </div>
+
+  <aside id="studio" aria-label="Customization studio" inert>
+    <header>
+      <h2>Studio</h2>
+      <div id="studio-tabs" role="tablist"></div>
+      <button id="studio-close" class="icon-btn" aria-label="Close studio"></button>
+    </header>
+    <div id="studio-body"></div>
+  </aside>
+  <div id="toast" role="status"></div>
+</main>
+<button id="bezel-exit">Exit CarPlay view</button>
+</div>
+
+<noscript>Wayline needs JavaScript to draw the map and guide you.</noscript>
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<script>window.maplibregl || document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"><\/script>')</script>
+<script src="js/util.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/signs.js"></script>
+<script src="js/fades.js"></script>
+<script src="js/lanes.js"></script>
+<script src="js/mapstyle.js"></script>
+<script src="js/services.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/mapview.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/bridge.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/studio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

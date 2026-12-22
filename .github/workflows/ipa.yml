@@ -1,0 +1,52 @@
+# Builds an unsigned Wayline.ipa on a Mac in the cloud. No Apple account or secrets are needed.
+# Sign it with your own Apple ID when you install it. See "Install it for free" in README.md.
+name: Free IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      # Unique for each GitHub account, because Apple does not accept an ID that someone else already uses.
+      BUNDLE_ID: ${{ vars.BUNDLE_ID || format('com.wayline.u{0}', github.repository_owner_id) }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Put the map engine inside the app
+        run: |
+          npm pack maplibre-gl@5.24.2
+          tar -xzf maplibre-gl-5.24.2.tgz package/dist/maplibre-gl.js package/dist/maplibre-gl.css package/LICENSE.txt
+          mkdir -p vendor
+          cp package/dist/maplibre-gl.js package/dist/maplibre-gl.css package/LICENSE.txt vendor/
+
+      - name: Create the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: Build
+        run: |
+          xcodebuild build -project Wayline.xcodeproj -scheme Wayline -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="${{ github.run_number }}" -quiet
+
+      - name: Pack the IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/build/Build/Products/Release-iphoneos/Wayline.app" "$RUNNER_TEMP/ipa/Payload/"
+          test -f "$RUNNER_TEMP/ipa/Payload/Wayline.app/web/index.html"
+          cd "$RUNNER_TEMP/ipa" && zip -qry Wayline.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wayline-ipa
+          path: ${{ runner.temp }}/ipa/Wayline.ipa
+          if-no-files-found: error

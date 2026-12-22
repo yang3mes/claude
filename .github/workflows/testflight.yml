@@ -1,0 +1,88 @@
+# Builds the iPhone app on a Mac in the cloud and sends it to TestFlight. No Mac of your own is needed.
+# Setup is described in README.md under "Get it on TestFlight".
+#   Repository variable:  BUNDLE_ID (e.g. com.yourname.wayline)
+#   Repository secrets:   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+#   Optional variable:    CARPLAY = true, only after Apple has granted the CarPlay navigation entitlement
+name: TestFlight
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Pushes build only after TestFlight has been set up, so the free route does not use up Mac minutes.
+    if: github.event_name == 'workflow_dispatch' || vars.BUNDLE_ID != ''
+    runs-on: macos-26 # Apple requires Xcode 26 or later for uploads
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.example.wayline' }}
+      CARPLAY: ${{ vars.CARPLAY }}
+      HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Put the map engine inside the app
+        run: |
+          npm pack maplibre-gl@5.24.2
+          tar -xzf maplibre-gl-5.24.2.tgz package/dist/maplibre-gl.js package/dist/maplibre-gl.css package/LICENSE.txt
+          mkdir -p vendor
+          cp package/dist/maplibre-gl.js package/dist/maplibre-gl.css package/LICENSE.txt vendor/
+
+      - name: Create the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: Check that it compiles
+        run: |
+          xcodebuild build -project Wayline.xcodeproj -scheme Wayline -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/check" CODE_SIGNING_ALLOWED=NO -quiet
+
+      - name: Explain what is missing
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning::The app compiles. To send it to TestFlight, add the four secrets listed in README.md, then run this again."
+
+      - name: Archive
+        if: env.HAS_KEY == 'true'
+        run: |
+          # Signed with Apple's cloud certificate during export, so no certificate has to be stored here.
+          xcodebuild archive -project Wayline.xcodeproj -scheme Wayline -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Wayline.xcarchive" CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}.${{ github.run_attempt }}" -quiet
+          if [ "$CARPLAY" = "true" ]; then
+            codesign --force --sign - --entitlements Wayline/Wayline.entitlements "$RUNNER_TEMP/Wayline.xcarchive/Products/Applications/Wayline.app"
+          fi
+
+      - name: Send to TestFlight
+        if: env.HAS_KEY == 'true'
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && printf '%s\n' "$KEY_P8" > "$KEY")
+          OPTIONS="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$OPTIONS"
+          plutil -insert method -string app-store-connect "$OPTIONS"
+          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert signingStyle -string automatic "$OPTIONS"
+          plutil -insert teamID -string "$TEAM_ID" "$OPTIONS"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$OPTIONS"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Wayline.xcarchive" -exportOptionsPlist "$OPTIONS" \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"

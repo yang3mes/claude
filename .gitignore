@@ -1,0 +1,9 @@
+*.p8
+*.p12
+*.mobileprovision
+.DS_Store
+.claude/
+ios/vendor/
+ios/package/
+ios/*.tgz
+ios/*.xcodeproj/
