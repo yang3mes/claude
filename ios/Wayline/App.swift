@@ -164,7 +164,9 @@ final class Voice {
     }
 
     private func score(_ voice: AVSpeechSynthesisVoice, _ language: String) -> Int {
-        var points = voice.quality == .premium ? 40 : voice.quality == .enhanced ? 20 : 0
+                var points = 0
+        if #available(iOS 16.0, *), voice.quality == .premium { points = 40 } // premium voices need iOS 16
+        else if voice.quality == .enhanced { points = 20 }
         if voice.language == language { points += 8 } else if voice.language == "en-US" { points += 4 }
         if voice.identifier.contains("eloquence") || voice.identifier.contains("speech.synthesis") { points -= 30 } // novelty voices
         return points
