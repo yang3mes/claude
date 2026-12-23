@@ -170,6 +170,10 @@
       ['all', cls('motorway', 'trunk', 'primary', 'secondary', 'tertiary'), ['has', 'ref'], ['!=', get('subclass'), 'junction'], ['<=', get('ref_length'), 6]],
       { 'symbol-placement': 'line', 'symbol-spacing': 360 }, 7.5);
     symbol('road-exit', ['concat', 'sign|EXIT|', get('ref')], ['all', ['has', 'ref'], ['==', get('subclass'), 'junction'], ['==', get('class'), 'motorway'], ['<=', get('ref_length'), 6]], { 'icon-offset': [0, -22] }, 14);
+    L.push({ id: 'road-signs', type: 'symbol', source: 'roadsigns', minzoom: WL.roadsigns.MINZOOM,
+      layout: { 'icon-image': ['concat', 'sign|', get('net'), '|'], 'icon-size': W(15.5, 0.42, 18, 0.78, 20, 1.05),
+        'icon-allow-overlap': false, 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'icon-padding': 2 },
+      paint: { 'icon-opacity': ['interpolate', ['linear'], ['zoom'], 15.2, 0, 16, 1] } });
     const dots = ['match', ['get', 'class'],
       ['restaurant', 'fast_food', 'cafe', 'bar', 'beer', 'ice_cream', 'bakery'], p.dots.food, ['shop', 'grocery', 'clothing_store', 'alcohol_shop'], p.dots.shop,
       ['fuel', 'car', 'parking'], p.dots.fuel, ['hospital', 'pharmacy', 'doctors', 'dentist'], p.dots.health, ['railway', 'bus', 'ferry_terminal', 'airport'], p.dots.transit, p.dots.other];
@@ -181,6 +185,10 @@
     label('place-city', 'place', NAME, p.text, W(3, 11, 8, 17, 13, 26), cls('city'), { 'text-max-width': 7 }, 3);
     label('place-state', 'place', NAME, p.text, W(4, 11, 7, 15), cls('state', 'province'), { 'text-transform': 'uppercase', 'text-letter-spacing': 0.15 }, 4, { 'text-opacity': 0.55 });
     label('place-country', 'place', NAME, p.text, W(1, 11, 6, 21), cls('country'), { 'text-letter-spacing': 0.06 });
+    // Soften the hard edges and round off the sharp acute wedges where roads fork or cross. Scaled with zoom so the
+    // map stays crisp when zoomed out and only smooths the intersections you actually look at up close.
+    const edge = ['interpolate', ['linear'], ['zoom'], 14, 0.15, 16, 0.5, 18, 0.9, 20, 1.1];
+    for (const l of L) if (l.type === 'line' && /^(road-|case-|fade|merge-|bridge-road|bridge-case)/.test(l.id)) l.paint = { ...l.paint, 'line-blur': edge };
     return L;
   }
 
@@ -192,7 +200,8 @@
       sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet',
         attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles · Data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
         fades: { type: 'geojson', data: WL.fades.EMPTY, tolerance: 0.1 },
-        lanes: { type: 'geojson', data: WL.lanes.EMPTY, tolerance: 0.2, attribution: '' } },
+        lanes: { type: 'geojson', data: WL.lanes.EMPTY, tolerance: 0.2, attribution: '' },
+        roadsigns: { type: 'geojson', data: WL.roadsigns.EMPTY, tolerance: 0, attribution: '' } },
       sky: sky(id),
       layers: buildLayers(p, o)
     };

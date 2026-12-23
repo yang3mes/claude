@@ -22,9 +22,10 @@
     const key = `${network}:${ref}`;
     if (cache.has(key)) return cache.get(key);
     const text = String(ref).trim().slice(0, 8);
-    if (!text) return null;
+    if (!text && network !== 'STOP' && network !== 'YIELD') return null;
     const st = network.startsWith('US:') ? network.slice(3).split(':')[0] : '';
-    const kind = network === 'EXIT' ? 'exit' : st === 'I' || network === 'us-interstate' ? 'interstate' : st === 'US' || network === 'us-highway' ? 'route'
+    const kind = network === 'STOP' ? 'stop' : network === 'YIELD' ? 'yield' : network === 'EXIT' ? 'exit'
+      : st === 'I' || network === 'us-interstate' ? 'interstate' : st === 'US' || network === 'us-highway' ? 'route'
       : STATES.includes(st) ? SHAPE[st] || 'circle' : network === 'us-state' ? 'circle' : 'plate';
     const probe = document.createElement('canvas').getContext('2d');
     const width = (px) => { probe.font = FONT(px * 10); return probe.measureText(text).width / 10; };
@@ -84,6 +85,15 @@
     } else if (kind === 'exit') {
       fill(box(0, 3, W, 18, 2.600), '#006B3C'); ring(box(0.9, 3.900, W - 1.800, 16.200, 1.900), WHITE, 0.9);
       g.textAlign = 'left'; write('EXIT', 4, 14.700, 7, WHITE, 16); write(text, 22, 16.200, 11, WHITE, W - 25);
+    } else if (kind === 'stop') {
+      const cut = 7; // regular octagon inside the 24-unit box
+      const p = new Path2D(`M${cut} .8H${W - cut}L${W - 0.8} ${cut}V${24 - cut}L${W - cut} 23.200H${cut}L.8 ${24 - cut}V${cut}z`);
+      ring(p, WHITE, 2); fill(p, '#C8102E');
+      write('STOP', W / 2, 15, 7.4, WHITE, W - 4);
+    } else if (kind === 'yield') {
+      const p = new Path2D(`M1 2.5H${W - 1}L${W / 2} 22.8z`); // downward triangle
+      ring(p, '#C8102E', 3); fill(p, WHITE);
+      write('YIELD', W / 2, 11.5, 4.6, '#C8102E', W - 9);
     } else {
       fill(box(0, 3, W, 18, 3), WHITE); ring(box(0.8, 3.800, W - 1.600, 16.400, 2.400), '#2C363B', 1.200);
       write(text, W / 2, 16.500, size, '#2C363B');
@@ -111,8 +121,10 @@
     const s = draw(network, ref), key = `${network}:${ref}`;
     if (!s) return '';
     if (!DATA.has(key)) DATA.set(key, s.canvas.toDataURL());
-    const say = `${network === 'US:I' ? 'Interstate' : network === 'US:US' ? 'US Route' : 'Route'} ${ref}`;
-    return `<span class="sgn"><img src="${DATA.get(key)}" alt="${WL.esc(say)}" style="width:${(s.w / s.h).toFixed(3)}em">${dir ? `<em>${dir}</em>` : ''}</span>`;
+    const say = network === 'EXIT' ? `Exit ${ref}` : network === 'STOP' ? 'Stop sign' : network === 'YIELD' ? 'Yield sign'
+      : `${network === 'US:I' ? 'Interstate' : network === 'US:US' ? 'US Route' : 'Route'} ${ref}`;
+    const cls = network === 'EXIT' ? 'sgn exit' : 'sgn';
+    return `<span class="${cls}"><img src="${DATA.get(key)}" alt="${WL.esc(say)}" style="width:${(s.w / s.h).toFixed(3)}em">${dir ? `<em>${dir}</em>` : ''}</span>`;
   }
   /** All route numbers in a text: "US 101 North, I 80" → [{network, ref, dir}]. */
   function find(text) {
@@ -131,8 +143,10 @@
     if (!signs.length) signs = find(refs || st.dest);
     else for (const s of signs) s.dir ||= find(refs).find((x) => x.ref === s.ref)?.dir || '';
     const text = named ? st.name : places || (signs.length ? '' : st.name || refs);
-    if (!signs.length) return text ? WL.esc(st.name ? text : `Toward ${text}`) : '';
-    return signs.slice(0, 2).map((s) => html(s.network, s.ref, s.dir)).join('') + (text ? ` <span>${WL.esc(text)}</span>` : '');
+    const exitNo = String(st.exits || '').split(';')[0].trim();
+    const tab = exitNo && /ramp|fork/.test(st.type) ? html('EXIT', exitNo) : '';
+    if (!signs.length) return tab + (text ? WL.esc(st.name ? text : `Toward ${text}`) : '');
+    return tab + signs.slice(0, 2).map((s) => html(s.network, s.ref, s.dir)).join('') + (text ? ` <span>${WL.esc(text)}</span>` : '');
   }
   /** OSRM destinations look like "US 101 North, I 80: San Francisco, San Jose". */
   function splitDest(d) {

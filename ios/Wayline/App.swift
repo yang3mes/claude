@@ -134,13 +134,17 @@ final class LocationFeed: NSObject, CLLocationManagerDelegate {
 
 /// Spoken directions. Uses the best voice installed for the phone's language: premium, then enhanced, then standard.
 @MainActor
-final class Voice {
+final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = Voice()
     private let speech = AVSpeechSynthesizer()
+    private let session = AVAudioSession.sharedInstance()
+    private override init() { super.init(); speech.delegate = self }
 
     func say(_ body: [String: Any]) {
         guard let text = body["text"] as? String, !text.isEmpty else { return }
         stop()
+        // Duck other audio only while actually speaking, then hand it back so music returns to full volume.
+        try? session.setActive(true)
         let line = AVSpeechUtterance(string: text)
         line.voice = best
         line.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(number(body["rate"], 1)))
@@ -153,6 +157,11 @@ final class Voice {
         if speech.isSpeaking { speech.stopSpeaking(at: .immediate) }
     }
 
+    nonisolated func speechSynthesizer(_ synth: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { Task { @MainActor in self.release() } }
+    nonisolated func speechSynthesizer(_ synth: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { Task { @MainActor in self.release() } }
+    /// Release the session between prompts so music and podcasts return to full volume.
+    private func release() { if !speech.isSpeaking { try? session.setActive(false, options: .notifyOthersOnDeactivation) } }
+
     private func number(_ value: Any?, _ fallback: Double) -> Double { (value as? NSNumber)?.doubleValue ?? fallback }
 
     /// Directions are written in English. Looked up each time, so a newly downloaded voice is used at once.
@@ -164,7 +173,9 @@ final class Voice {
     }
 
     private func score(_ voice: AVSpeechSynthesisVoice, _ language: String) -> Int {
-        var points = voice.quality == .premium ? 40 : voice.quality == .enhanced ? 20 : 0
+        var points = 0
+        if #available(iOS 16.0, *), voice.quality == .premium { points = 40 } // premium voices need iOS 16
+        else if voice.quality == .enhanced { points = 20 }
         if voice.language == language { points += 8 } else if voice.language == "en-US" { points += 4 }
         if voice.identifier.contains("eloquence") || voice.identifier.contains("speech.synthesis") { points -= 30 } // novelty voices
         return points

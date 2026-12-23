@@ -156,7 +156,7 @@
     sel.onchange = () => { S.set('audio.voice.uri', sel.value); test(); };
     const tip = el('<p class="hint" style="margin:8px 0"></p>');
     const advise = () => {
-      tip.textContent = WL.bridge.native ? 'Uses the most natural English voice on this iPhone. For the best one, open iPhone Settings, search for “Voices” and download a Premium voice.'
+      tip.textContent = WL.bridge.native ? 'Wayline speaks with the most natural English voice installed on this iPhone. For a far better one (free): open the iPhone Settings app → Accessibility → Spoken Content → Voices → English, and download a voice marked “Enhanced” or “Premium”. Wayline picks it up automatically.'
         : WL.audio.natural() ? '' : 'This browser only has basic voices. Open Wayline in Microsoft Edge to get natural ones.';
       tip.hidden = !tip.textContent;
     };
@@ -211,6 +211,8 @@
     };
     state(); r.append(k, el('<p class="hint" style="margin-top:8px"><a href="https://developer.tomtom.com" target="_blank" rel="noopener">Get a key from TomTom</a></p>'));
     r.append(h('Units and limits'), segmented('nav.units', { auto: 'Automatic', mph: 'Miles', kmh: 'Kilometers' }, 'Units'), toggle('nav.estimate', 'Show estimated limits where none is posted'));
+    r.append(h('Preferred route', 'Used for every new route you plan.'), segmented('nav.avoid', { none: 'Fastest', tolls: 'Avoid tolls', highways: 'Avoid highways' }, 'Preferred route'));
+    r.append(h('Along the way'), toggle('nav.announceRegion', 'Say “Welcome to…” at state and country lines'));
     r.append(h('Car mode', 'A big-button layout for a mounted phone. The app reopens in it until you tap the exit button on the map.'), toggle('nav.carMode', 'Start in car mode', () => WL.bridge.carplay(S.get('nav.carMode'))));
     r.append(h('CarPlay display', 'Shows the driving layout at real head-unit sizes. Drag, search and drive it like the car screen.'));
     r.append(segmented('carplay.size', { '800x480': '800 × 480', '1280x720': '1280 × 720', '1920x720': '1920 × 720' }, 'Head-unit size'));

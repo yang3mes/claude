@@ -155,8 +155,12 @@
   function renderArrived() {
     if (sheet.querySelector('.arrived-check')) return; // play the arrival flourish once, not on every tick
     const t = E.trip, avg = t.sec ? t.dist / t.sec : 0;
-    sheet.innerHTML = `<div class="arrived-check"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7.5 7.5L38 18"/></svg></div><div class="sh-head"><div><h2>Arrived</h2><p>${esc(E.dest?.name || '')}</p></div></div>
-      <div class="stats"><div><b>${fmt.durationText(t.sec)}</b><span>${E.mode === 'bike' ? 'riding' : 'driving'}</span></div><div><b>${fmt.distText(t.dist)}</b><span>distance</span></div><div><b>${fmt.speed(avg)} ${fmt.speedUnit()}</b><span>average</span></div></div>
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const piece = () => { const dx = (Math.random() * 2 - 1) * 150, rot = (Math.random() * 2 - 1) * 400, col = ['#ffcf33', 'var(--accent)', 'var(--route)', '#ff5a5f', '#36c5f0'][Math.floor(Math.random() * 5)]; return `<i style="--dx:${dx.toFixed(0)}px;--rot:${rot}deg;--dur:${(0.9 + Math.random() * 0.6).toFixed(2)}s;animation-delay:${(Math.random() * 0.18).toFixed(2)}s;background:${col}"></i>`; };
+    sheet.innerHTML = `<div class="arrived-top">${calm ? '' : `<div class="confetti" aria-hidden="true">${Array.from({ length: 20 }, piece).join('')}</div>`}
+      <div class="arrived-check"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7.5 7.5L38 18"/></svg></div></div>
+      <div class="sh-head center"><div><h2>You made it!</h2><p>${esc(E.dest?.name || '')}</p></div></div>
+      <div class="stats arrived"><div><b>${fmt.durationText(t.sec)}</b><span>${E.mode === 'bike' ? 'ride time' : 'drive time'}</span></div><div><b>${fmt.distText(t.dist)}</b><span>distance</span></div><div><b>${fmt.speed(avg)} ${fmt.speedUnit()}</b><span>avg speed</span></div></div>
       <div class="btns"><button class="btn main" data-a="close">Done</button>${t.source === 'sim' ? '<button class="btn" data-a="again">Drive again</button>' : ''}</div>`;
   }
   sheet.addEventListener('click', (e) => {
@@ -184,7 +188,7 @@
     step: { type: 'turn', modifier: 'right', name: 'Main Street', lanes: [{ indications: ['left'], valid: false }, { indications: ['straight'], valid: false }, { indications: ['right'], valid: true }], s: 152.4 },
     then: { type: 'turn', modifier: 'left', name: 'Harbor Avenue', s: 280 }, toTurn: 152.4, left: 13200, sec: 1140, frac: 0.35
   };
-  let sampling = false, iconKey = '';
+  let sampling = false, iconKey = '', shownSec = null;
 
   function renderHud() {
     const nav = E.state === 'nav', p = nav ? E.progress() : sampling ? { ...SAMPLE, eta: Date.now() + 1140000 } : null;
@@ -209,8 +213,12 @@
       const tr = !busy && p.traffic, words = tr ? WL.traffic.words(tr) : null, strip = $('#b-traffic');
       strip.hidden = !tr;
       if (tr) { strip.classList.toggle('heavy', tr.level === 'heavy'); setText(strip.firstElementChild, words.title); setText(strip.lastElementChild, words.detail); }
-      setText($('#t-eta'), fmt.clock(p.eta));
-      const dur = fmt.duration(p.sec);
+      // Ease the remaining time so a traffic refresh or reroute settles smoothly instead of snapping minutes at once.
+      if (!nav) shownSec = null;
+      if (shownSec == null || Math.abs(shownSec - p.sec) > 1800) shownSec = p.sec;
+      else shownSec += (p.sec - shownSec) * 0.12;
+      setText($('#t-eta'), fmt.clock(p.eta + (shownSec - p.sec) * 1000));
+      const dur = fmt.duration(shownSec);
       setText($('#t-time'), dur.length > 1 ? `${dur[0][0]}:${dur[1][0].padStart(2, '0')}` : dur[0][0]); setText($('#t-time-u'), dur.length > 1 ? 'hr' : 'min');
       const [dv, du] = fmt.dist(p.left);
       setText($('#t-dist'), dv); setText($('#t-dist-u'), du);

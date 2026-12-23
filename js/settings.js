@@ -47,7 +47,7 @@
       events: Object.fromEntries(Object.keys(EVENTS).map((e) => [e, { src: 'pack', asset: '', vol: 1 }])),
       voice: { on: true, uri: '', pitch: 1, rate: 1, vol: 1 }
     },
-    nav: { mode: 'car', traffic: true, units: 'auto', estimate: true, autoZoom: true, autoNight: false, muted: false, carMode: false },
+    nav: { mode: 'car', traffic: true, units: 'auto', estimate: true, autoZoom: true, autoNight: false, muted: false, carMode: false, avoid: 'none', announceRegion: true },
     carplay: { size: '800x480' }
   };
   /* What belongs to a look (profiles and packs); units and head-unit size are personal. */
@@ -64,7 +64,7 @@
     'theme.finish': ['matte', 'glass', 'paper', 'phosphor', 'gloss'],
     'puck.id': ['chevron', 'triangle', 'sedan', 'offroad', 'reticle', 'dot', 'custom'],
     'type.font': [...Object.keys(FONTS), 'custom'], 'audio.pack': Object.keys(PACKS),
-    'nav.mode': ['car', 'bike'], 'nav.units': ['auto', 'mph', 'kmh'], 'carplay.size': ['800x480', '1280x720', '1920x720']
+    'nav.mode': ['car', 'bike'], 'nav.units': ['auto', 'mph', 'kmh'], 'nav.avoid': ['none', 'tolls', 'highways'], 'carplay.size': ['800x480', '1280x720', '1920x720']
   };
 
   const clone = (o) => JSON.parse(JSON.stringify(o));

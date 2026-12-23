@@ -100,8 +100,9 @@
     setState('preview');
     if (!from) return;
     try {
-      const routes = await svc.route(E.via ? [from, xy(E.via), xy(dest)] : [from, xy(dest)], { alternatives: !E.via, mode: E.mode });
+      const routes = await svc.route(E.via ? [from, xy(E.via), xy(dest)] : [from, xy(dest)], { alternatives: !E.via, mode: E.mode, avoid: S.get('nav.avoid') });
       if (tok !== token) return;
+      if (routes.avoidFailed) WL.toast(routes.avoidFailed === 'tolls' ? 'No toll-free route here — showing the usual one.' : 'No route here that avoids highways — showing the usual one.');
       E.routes = routes; E.loading = false;
       select(0);
     } catch (e) {
@@ -196,7 +197,7 @@
   }
   function onNewStep(r, speed) {
     const st = r.steps[E.next], d = st.s - E.s;
-    if (d > 3200 && speed > 1) ev.emit('alert', { event: null, text: `Continue for ${WL.fmt.distSpoken(d)}.` });
+    if (d > 6500 && speed > 1) ev.emit('alert', { event: null, text: `Continue for ${WL.fmt.distSpoken(d)}.` });
   }
 
   function setLimit(l) {
@@ -208,7 +209,7 @@
     const l = E.limit, shown = WL.fmt.speed(v);
     const over = !!l && !l.est && shown > WL.fmt.limit(l.kmh) + S.get('audio.tolerance');
     const now = Date.now();
-    if (over && (!E.over || now - overAt > 30000)) { overAt = now; say('over', `The limit here is ${WL.fmt.limit(l.kmh)}.`); }
+    if (over && (!E.over || now - overAt > 60000)) { overAt = now; say('over', `The limit here is ${WL.fmt.limit(l.kmh)}.`); }
     E.over = over || (E.over && !!l && !l.est && shown > WL.fmt.limit(l.kmh));
   }
 
@@ -219,7 +220,7 @@
     if (!quiet) say('reroute', 'Rerouting.');
     ev.emit('progress');
     try {
-      const [r] = await svc.route([xy(E.pos || fix), ...(E.via ? [xy(E.via)] : []), xy(E.dest)], { bearing: E.pos?.heading ?? fix.heading, mode: E.mode });
+      const [r] = await svc.route([xy(E.pos || fix), ...(E.via ? [xy(E.via)] : []), xy(E.dest)], { bearing: E.pos?.heading ?? fix.heading, mode: E.mode, avoid: S.get('nav.avoid') });
       if (tok !== token || E.state !== 'nav') return;
       Object.assign(E, { route: r, routes: [r], sel: 0, next: 0, off: false }); offT = 0; flags = {}; limitIdx = 0;
       const at = E.source === 'sim' ? sim.point() : xy(E.gps || fix);

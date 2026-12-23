@@ -324,7 +324,7 @@
     map.on('render', () => { if (map.getBearing() !== init.b) { init.b = map.getBearing(); ev.emit('bearing', init.b); } });
     map.once('style.load', () => {
       for (const l of map.getStyle().layers) lastPaint[l.id] = l.paint || {};
-      addSprites(); addNavLayers(); ready = true; restyle(); WL.fades.attach(map); WL.lanes.attach(map); ev.emit('ready');
+      addSprites(); addNavLayers(); ready = true; restyle(); WL.fades.attach(map); WL.lanes.attach(map); WL.roadsigns.attach(map); ev.emit('ready');
     });
     new ResizeObserver(() => map.resize()).observe(map.getContainer());
   }

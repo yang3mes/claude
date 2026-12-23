@@ -82,5 +82,30 @@
   E.on('gps', nightCheck);
   S.on((path) => { if (path === 'nav.autoNight') nightCheck(); });
 
+  /* ---------- state & country crossings ---------- */
+  let regionAt = null, regionT = 0, curRegion = null, regionBusy = false;
+  async function regionCheck() {
+    if (regionBusy || !S.get('nav.announceRegion') || E.state !== 'nav') return;
+    const p = E.pos;
+    if (!p) return;
+    const now = Date.now();
+    if (regionAt && WL.distance(regionAt, [p.lng, p.lat]) < 1200) return; // moved far enough to bother checking
+    if (now - regionT < 15000) return;
+    regionBusy = true; regionT = now; regionAt = [p.lng, p.lat];
+    try {
+      const r = await svc.region([p.lng, p.lat]);
+      if (!r.state && !r.country) return;
+      const id = `${r.state}|${r.country}`;
+      if (curRegion === null) { curRegion = id; return; } // don't greet the state you set off in
+      if (id === curRegion) return;
+      const [, prevCountry] = curRegion.split('|');
+      const place = (r.country && r.country !== prevCountry) ? r.country : r.state;
+      curRegion = id;
+      if (place) { E.emit('alert', { event: null, text: `Welcome to ${place}.` }); WL.toast(`Welcome to ${place}`); }
+    } catch { /* offline or no answer — try again later */ } finally { regionBusy = false; }
+  }
+  E.on('progress', regionCheck);
+  E.on('state', (s) => { if (s !== 'nav') { curRegion = null; regionAt = null; } });
+
   WL.extras = { openStops: open, share, sunHeight, nightCheck };
 })();

@@ -69,25 +69,35 @@
   }
 
   /** points: [[lng,lat],…]. bearing (optional) stops the router from starting with a U-turn. */
-  async function route(points, { alternatives = false, bearing = null, mode = 'car' } = {}) {
+  async function route(points, { alternatives = false, bearing = null, mode = 'car', avoid = 'none' } = {}) {
     const coords = points.map((p) => p.map((v) => v.toFixed(6)).join(',')).join(';');
-    const base = `?overview=full&geometries=polyline6&steps=true&annotations=speed&alternatives=${alternatives ? 3 : false}`;
+    const exclude = mode === 'car' ? ({ tolls: 'toll', highways: 'motorway' }[avoid] || '') : '';
     const heads = bearing == null ? [''] : [`&bearings=${Math.round(WL.norm360(bearing)) % 360},50${';'.repeat(points.length - 1)}`, ''];
-    let err;
-    for (const b of heads) for (const host of mode === 'bike' ? BIKE : OSRM) {
-      try {
-        const j = await getJson(host + coords + base + b);
-        const out = j.routes.map(parseRoute).filter((r) => r.line.pts.length > 1);
-        for (const r of out) r.mode = mode;
-        if (out.length) return out;
-      } catch (e) {
-        err = e;
-        if (e.code === 'NoRoute' || e.code === 'NoSegment') break; // the other host would agree
+    const attempt = async (exc) => {
+      const base = `?overview=full&geometries=polyline6&steps=true&annotations=speed&alternatives=${alternatives ? 3 : false}${exc ? `&exclude=${exc}` : ''}`;
+      let err;
+      for (const b of heads) for (const host of mode === 'bike' ? BIKE : OSRM) {
+        try {
+          const j = await getJson(host + coords + base + b);
+          const out = j.routes.map(parseRoute).filter((r) => r.line.pts.length > 1);
+          for (const r of out) r.mode = mode;
+          if (out.length) return out;
+        } catch (e) {
+          err = e;
+          if (e.code === 'NoRoute' || e.code === 'NoSegment') break; // the other host would agree
+        }
       }
+      throw err || new Error('empty');
+    };
+    try {
+      return await attempt(exclude);
+    } catch (err) {
+      // If avoiding tolls or highways leaves no route, fall back to a normal one and let the caller say so.
+      if (exclude) { try { const out = await attempt(''); out.avoidFailed = avoid; return out; } catch { /* report the first problem below */ } }
+      if (err?.code === 'NoRoute') throw new Error(mode === 'bike' ? 'No bike route connects these two places.' : 'No road connects these two places.');
+      if (err?.code === 'NoSegment') throw new Error('There is no road near that point.');
+      throw new Error(navigator.onLine === false ? 'You are offline. Routing needs a connection.' : 'The routing service did not answer. Try again in a moment.');
     }
-    if (err?.code === 'NoRoute') throw new Error(mode === 'bike' ? 'No bike route connects these two places.' : 'No road connects these two places.');
-    if (err?.code === 'NoSegment') throw new Error('There is no road near that point.');
-    throw new Error(navigator.onLine === false ? 'You are offline. Routing needs a connection.' : 'The routing service did not answer. Try again in a moment.');
   }
 
   /* ---------- speed limits ---------- */
@@ -159,6 +169,13 @@
     return { lng: p[0], lat: p[1], name: 'Dropped pin', sub: `${p[1].toFixed(5)}, ${p[0].toFixed(5)}` };
   }
 
+  /** State and country at a point, for "Welcome to…" border announcements. */
+  async function region(p) {
+    const j = await getJson(`${PHOTON}/reverse?lat=${p[1].toFixed(4)}&lon=${p[0].toFixed(4)}&limit=1&lang=en`, {}, 7000);
+    const q = j.features?.[0]?.properties || {};
+    return { state: q.state || '', country: q.country || '' };
+  }
+
   /* ---------- wording ---------- */
   const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
   function verb(st) {
@@ -192,5 +209,5 @@
   const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
   const compass = (b) => COMPASS[Math.round(WL.norm360(b) / 45) % 8];
 
-  WL.services = { route, speedLimits, roadAt, typical, search, searchFull, nearby, reverse, verb, roadLabel, spoken, aloud, compass };
+  WL.services = { route, speedLimits, roadAt, typical, search, searchFull, nearby, reverse, region, verb, roadLabel, spoken, aloud, compass };
 })();
