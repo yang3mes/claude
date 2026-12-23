@@ -5,7 +5,7 @@
   const STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
   const FULL = { CO: 'COLORADO', TX: 'TEXAS', RI: 'R.I.', FL: 'FLORIDA' };
   /* States whose sign is not the standard white circle on black. */
-  const SHAPE = { MA: 'square', CT: 'square', ME: 'square', IL: 'square', IN: 'square', TX: 'named', RI: 'named', FL: 'named', CA: 'spade', NC: 'diamond', MI: 'diamond', PA: 'keystone', NY: 'crest', VA: 'crest', CO: 'flag' };
+  const SHAPE = { MA: 'square', CT: 'square', ME: 'square', IL: 'square', IN: 'square', GA: 'square', TX: 'named', RI: 'named', FL: 'named', CA: 'spade', NC: 'diamond', MI: 'diamond', PA: 'keystone', NY: 'crest', VA: 'crest', CO: 'flag', NM: 'zia', UT: 'beehive' };
   const FONT = (px) => `800 ${px}px Overpass, "Highway Gothic", "Arial Narrow", sans-serif`; // Overpass is the open version of Highway Gothic, the US road sign lettering
 
   const PATHS = {
@@ -85,6 +85,28 @@
     } else if (kind === 'exit') {
       fill(box(0, 3, W, 18, 2.600), '#006B3C'); ring(box(0.9, 3.900, W - 1.800, 16.200, 1.900), WHITE, 0.9);
       g.textAlign = 'left'; write('EXIT', 4, 14.700, 7, WHITE, 16); write(text, 22, 16.200, 11, WHITE, W - 25);
+    } else if (kind === 'zia') {
+      fill(box(0, 0, W, 24, 2.200), WHITE); ring(box(1, 1, W - 2, 22, 1.600), BLACK, 1.100);
+      const cx = W / 2, cy = 9.6, RED = '#C8102E';
+      g.strokeStyle = RED; g.lineWidth = 1.1; g.lineCap = 'butt';
+      const bar = (dir) => { for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+        let x0, y0, x1, y1;
+        if (dir === 'N') { x0 = x1 = cx + k * 1.3; y0 = cy - 4.6; y1 = cy - 7.6; }
+        if (dir === 'S') { x0 = x1 = cx + k * 1.3; y0 = cy + 4.6; y1 = cy + 7.6; }
+        if (dir === 'W') { y0 = y1 = cy + k * 1.3; x0 = cx - 4.6; x1 = cx - 7.6; }
+        if (dir === 'E') { y0 = y1 = cy + k * 1.3; x0 = cx + 4.6; x1 = cx + 7.6; }
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      } };
+      ['N', 'S', 'E', 'W'].forEach(bar);
+      g.beginPath(); g.ellipse(cx, cy, 4, 4, 0, 0, 7); g.lineWidth = 1.6; g.strokeStyle = RED; g.stroke();
+      write(text, cx, cy + size * 0.33, size * 0.78, BLACK, 7);
+    } else if (kind === 'beehive') {
+      fill(box(0, 0, W, 24, 2.200), WHITE); ring(box(1, 1, W - 2, 22, 1.600), BLACK, 1.100);
+      const cx = W / 2, GOLD = '#B8860B';
+      g.fillStyle = GOLD;
+      for (const [y, hw, h] of [[2.8, 3.1, 1.7], [4.6, 4.5, 1.7], [6.4, 5.4, 1.9], [8.4, 5.8, 2.1]]) { const p = new Path2D(); p.roundRect(cx - hw, y, hw * 2, h, 0.8); g.fill(p); }
+      const e = new Path2D(); e.roundRect(cx - 1, 8.8, 2, 2.7, [1, 1, 0, 0]); g.fillStyle = '#5a3a06'; g.fill(e);
+      write(text, cx, 20.4, size * 0.82, BLACK, W - 5);
     } else if (kind === 'stop') {
       const cut = 7; // regular octagon inside the 24-unit box
       const p = new Path2D(`M${cut} .8H${W - cut}L${W - 0.8} ${cut}V${24 - cut}L${W - cut} 23.200H${cut}L.8 ${24 - cut}V${cut}z`);
