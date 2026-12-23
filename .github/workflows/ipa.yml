@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 45
     env:
       # Unique for each GitHub account, because Apple does not accept an ID that someone else already uses.
@@ -30,8 +30,13 @@ jobs:
 
       - name: Create the Xcode project
         run: |
-          brew install xcodegen
-          xcodegen
+          # XcodeGen's own release binary is universal (arm64 + x86_64), so it runs on any runner in seconds.
+          # Homebrew only ships Apple-Silicon bottles now, so `brew install` would compile from source for ~30 min.
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xcodegen.zip -d .xcodegen
+          XG="$(find .xcodegen -type f -name xcodegen | head -n1)"
+          chmod +x "$XG"
+          "$XG" generate
 
       - name: Build
         run: |
